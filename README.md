@@ -39,7 +39,7 @@ Repo gồm hai phần:
       └─────────────────────────────────────────────┘
                           │
                           ▼
-              SQLite + data/extractions/
+     SQLite + ảnh (data/extractions/ hoặc S3/MinIO)
 ```
 
 - Gửi ảnh nhận ngay `202` kèm `id`; job chạy nền, client hỏi lại `GET /extractions/{id}` tới khi `status` là `succeeded` hoặc `failed`.
@@ -86,7 +86,8 @@ Hợp đồng JSON đầy đủ (request, response từng endpoint) nằm trong 
 - **Vision tự dự phòng bằng OCR cục bộ**: Google Cloud Vision lỗi (mất mạng, sai key, hết quota) thì service tự làm lại toàn bộ ảnh bằng OCR cục bộ, không cần can thiệp. Kết quả ghi rõ engine đã dùng.
 - **Tách đoạn theo tiêu đề tắt mặc định**: bật bằng `SECTION_SPLIT_ENABLED=true`.
 - **Dữ liệu giữ vĩnh viễn**: service không tự xoá extraction nào. Xoá thủ công bằng `DELETE /extractions/{id}`.
-- **Sao lưu do người vận hành tự làm**: cần sao lưu `data/ocr_service.db` (SQLite) và thư mục `data/extractions/` (ảnh). Hai thứ này đi cùng nhau, nên sao lưu cùng thời điểm.
+- **Sao lưu do người vận hành tự làm**: cần sao lưu `data/ocr_service.db` (SQLite) và ảnh (thư mục `data/extractions/`, hoặc bucket S3 khi có `S3_ENDPOINT`). Hai thứ này đi cùng nhau, nên sao lưu cùng thời điểm.
+- **Kho ảnh**: mặc định lưu đĩa. Đặt `S3_ENDPOINT` thì ảnh đọc, ghi, chạy lại, xoá đều qua bucket S3/MinIO; kho lỗi thì request lỗi, không ghi xuống đĩa. Đưa ảnh cũ lên bucket ngay khi bật: `python tools/upload_images_to_s3.py` (chạy lại được, không xoá file gốc).
 - Thiếu `OCR_SERVICE_API_KEY` thì service không khởi động (tránh vô tình mở API không xác thực).
 - Google Cloud Vision gửi ảnh lên máy chủ Google và cần mạng. OCR cục bộ chạy hoàn toàn trên máy.
 - Thông tin do hệ thống trích xuất cần được người dùng kiểm tra trước khi sử dụng.
@@ -107,6 +108,7 @@ Sao chép `.env.example` thành `.env`. Các biến chính (mặc định trong 
 | Tách đoạn | `SECTION_SPLIT_ENABLED` (false), `SECTION_MIN_FOUND` (3) |
 | Feedback | `MINOR_EDIT_THRESHOLD` (0.9): độ tương đồng tối thiểu để coi là sửa nhẹ |
 | Dữ liệu | `DATA_DIR` (`data/`), `DB_PATH` (`DATA_DIR/ocr_service.db`), `STORAGE_DIR` (`DATA_DIR/extractions`) |
+| Kho S3/MinIO | `S3_ENDPOINT` (trống = lưu đĩa), `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` (bắt buộc khi có endpoint), `S3_REGION` (`us-east-1`) |
 
 ## Cấu trúc thư mục
 
