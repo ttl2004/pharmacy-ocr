@@ -4,6 +4,9 @@
 ENGINE_VISION = "vision"   # Google Cloud Vision + LLM
 ENGINE_LOCAL = "local"     # OCR local (PaddleOCR + VietOCR, CPU) + LLM
 
+# Provider trích xuất đã có code tích hợp; provider mới cần code + triển khai trước khi chọn trong cấu hình
+IMPLEMENTED_EXTRACTION_PROVIDERS = frozenset({"deepseek"})
+
 # Trạng thái extraction
 STATUS_QUEUED = "queued"
 STATUS_RUNNING = "running"

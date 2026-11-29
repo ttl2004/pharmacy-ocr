@@ -17,6 +17,7 @@ ERROR_STATUS = {
     "unauthorized": 401,
     "invalid_request": 422,
     "internal_error": 500,
+    "config_unavailable": 503,
 }
 
 
