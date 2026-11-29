@@ -41,15 +41,14 @@ Lần đầu chạy OCR cục bộ, model tự tải về (PaddleOCR vào `~/.pa
 
 ## File `.env`
 
-Sao chép `.env.example` thành `.env`, rồi điền tối thiểu 3 biến:
+Sao chép `.env.example` thành `.env`, rồi điền tối thiểu 2 biến:
 
 | Biến | Vai trò |
 |---|---|
 | `OCR_SERVICE_API_KEY` | Khoá tự đặt, chuỗi bất kỳ. Thiếu thì service không khởi động. Streamlit dùng chung khoá này. |
-| `DEEPSEEK_API_KEY` | Gọi LLM tách 16 trường. Thiếu thì job báo lỗi. |
-| `GOOGLE_VISION_API_KEY` | OCR qua Google Vision. Thiếu thì service dùng OCR cục bộ. |
+| `OCR_CONFIG_DATABASE_URL` | DSN tài khoản chỉ đọc PostgreSQL của backend. Thiếu thì service không khởi động. |
 
-Các biến khác xem bảng trong `README.md`.
+Khóa Google Vision, DeepSeek và các tùy chọn đổi được khi đang chạy nằm trong bảng `system_settings` (nhóm `ocr`) của backend, xem `projects/docker/README.md`. Các biến khác xem bảng trong `README.md`.
 
 ## Chạy tay (không dùng `run.bat`)
 
@@ -84,4 +83,5 @@ Cửa sổ 2, công cụ nội bộ (cần service đang chạy):
 | Terminal hiện ký tự lạ như `←[0m`, `←[34m` | Đó là mã màu ANSI mà console Windows 10 (cả `cmd` lẫn PowerShell 5.1) không hiển thị được. `run.bat` chạy qua `tools/run-with-ansi-colors.py` để bật chế độ màu. Nếu chạy tay thì thay `-m uvicorn` / `-m streamlit` bằng `tools\run-with-ansi-colors.py uvicorn` / `tools\run-with-ansi-colors.py streamlit`, hoặc dùng Windows Terminal. |
 | Streamlit báo `connection_error` | Service chưa chạy hoặc `OCR_SERVICE_URL` sai cổng. |
 | Streamlit báo `unauthorized` | Streamlit và service đọc khác khoá. Kiểm tra không có biến môi trường `OCR_SERVICE_API_KEY` đặt sẵn trong hệ thống ghi đè `.env`. |
-| Job `failed` với lỗi `No module named 'torch'` | Vision lỗi nên service chuyển sang OCR cục bộ, nhưng `.venv` là bản nhẹ. Kiểm tra `GOOGLE_VISION_API_KEY`, hoặc cài bản đầy đủ. |
+| Job `failed` với lỗi `No module named 'torch'` | Vision lỗi (hoặc `ocr.engine` đang là `local`) nên service dùng OCR cục bộ, nhưng `.venv` là bản nhẹ. Kiểm tra key `ocr.vision.api_key` trong DB, hoặc cài bản đầy đủ. |
+| Job kẹt ở `queued`, log báo `Chưa đọc được cấu hình` | DB cấu hình không kết nối được, migration hoặc seed chưa chạy. Kiểm tra `OCR_CONFIG_DATABASE_URL`, chạy `seed:system-settings` ở backend. |

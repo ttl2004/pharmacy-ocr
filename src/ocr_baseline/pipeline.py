@@ -5,13 +5,13 @@ from typing import Any, Callable
 
 import numpy as np
 
-from .config import Settings
 from .constants import (ENGINE_LOCAL, ENGINE_VISION, SCHEMA_VERSION, SOURCE_LLM, SOURCE_NONE,
                         SOURCE_SECTION, STRUCTURED_FIELDS)
 from .extraction import extract_fields, unverified_numbers
 from .ocr import OcrUnavailableError
 from .profiles import DRUG_PROFILE, FIELD_KEYS
 from .prompts import Prompt
+from .runtime_config import RuntimeConfig
 from .text import parse_structured, split_sections
 
 logger = logging.getLogger(__name__)
@@ -30,9 +30,9 @@ def _ocr_all(engine, images: list[np.ndarray]) -> str:
     return "\n\n".join(t for t in texts if t)
 
 
-def run_ocr(images: list[np.ndarray], settings: Settings, get_engine: Callable[[str], Any]) -> OcrOutcome:
-    """OCR toàn bộ ảnh bằng `settings.ocr_engine`. Vision không dùng được thì làm lại tất cả ảnh bằng local."""
-    name = settings.ocr_engine
+def run_ocr(images: list[np.ndarray], config: RuntimeConfig, get_engine: Callable[[str], Any]) -> OcrOutcome:
+    """OCR toàn bộ ảnh bằng `config.engine`. Vision không dùng được thì làm lại tất cả ảnh bằng local."""
+    name = config.engine
     try:
         return OcrOutcome(engine=name, raw=_ocr_all(get_engine(name), images))
     except OcrUnavailableError as e:
@@ -56,12 +56,12 @@ def assemble_fields(llm_fields: dict[str, str], sections: dict[str, str], ocr_cl
     return result
 
 
-def build_result(ocr_clean: str, prompt: Prompt, settings: Settings) -> tuple[dict, str]:
+def build_result(ocr_clean: str, prompt: Prompt, config: RuntimeConfig) -> tuple[dict, str]:
     """Gọi LLM, tách mục (nếu bật), dựng result. Trả về (result, tên model LLM)."""
-    llm_fields, info = extract_fields(ocr_clean, DRUG_PROFILE, prompt.content, settings)
+    llm_fields, info = extract_fields(ocr_clean, DRUG_PROFILE, prompt.content, config)
     sections = None
-    if settings.section_split_enabled:
-        sections = split_sections(ocr_clean, settings.section_min_found)
+    if config.section_split_enabled:
+        sections = split_sections(ocr_clean, config.section_min_found)
     fields = assemble_fields(llm_fields, sections or {}, ocr_clean)
     result = {
         "schema_version": SCHEMA_VERSION,
