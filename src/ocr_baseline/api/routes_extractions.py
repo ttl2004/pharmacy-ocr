@@ -10,7 +10,7 @@ from ..images import (UploadRejected, check_count, check_image, copy_images, del
                       optimize_to_webp, read_image, save_images)
 from ..profiles import FIELD_KEYS
 from ..text import compare_fields
-from .dependencies import resolve_prompt
+from .dependencies import load_runtime_config_or_503, resolve_prompt
 from .errors import api_error
 from .schemas import FeedbackBody, RerunBody
 from .serializers import extraction_to_json
@@ -25,6 +25,7 @@ def create_extraction(request: Request,
     """Nhận ảnh, tối ưu thành WebP, lưu và xếp job vào hàng đợi (202)."""
     state = request.app.state
     settings = state.settings
+    config = load_runtime_config_or_503(state)  # đọc trước khi đọc byte ảnh
     try:
         check_count(len(images), settings.max_images)
         raw: list[bytes] = []
@@ -36,7 +37,7 @@ def create_extraction(request: Request,
 
         prompt = resolve_prompt(state, prompt_id)
 
-        optimized = [optimize_to_webp(d, settings.image_max_side, settings.image_quality) for d in raw]
+        optimized = [optimize_to_webp(d, config.image_max_side, config.image_quality) for d in raw]
     except UploadRejected as e:
         raise api_error(e.code, e.message) from e
 
@@ -135,6 +136,7 @@ def put_feedback(extraction_id: str, body: FeedbackBody, request: Request):
     final = {k: body.final_fields.get(k, "") for k in FIELD_KEYS}
     fields = row.result["fields"]
     proposed = {k: fields.get(k, {}).get("value", "") for k in FIELD_KEYS}
-    diff = compare_fields(proposed, final, state.settings.minor_edit_threshold)
+    config = load_runtime_config_or_503(state)
+    diff = compare_fields(proposed, final, config.minor_edit_threshold)
     state.feedback.upsert(extraction_id, body.rating, final, diff)
     return {"rating": body.rating, **diff}

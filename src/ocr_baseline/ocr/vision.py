@@ -35,7 +35,7 @@ class VisionEngine:
     def __init__(self, api_key: str, timeout: float = 60, max_side: int = 3000,
                  language_hints: tuple[str, ...] = ("vi", "en")):
         if not api_key:
-            raise OcrUnavailableError("Chưa có GOOGLE_VISION_API_KEY trong file .env")
+            raise OcrUnavailableError("Chưa cấp ocr.vision.api_key trong cấu hình hệ thống")
         self.api_key = api_key
         self.timeout = timeout
         self.max_side = max_side
@@ -56,12 +56,14 @@ class VisionEngine:
         try:
             resp = self.session.post(ENDPOINT, params={"key": self.api_key}, json=body, timeout=self.timeout)
         except requests.RequestException as e:
-            raise OcrUnavailableError(f"Không kết nối được Google Cloud Vision: {e}") from e
+            # Message của requests chứa URL có ?key=...: che khóa; `from None` để traceback không in lỗi gốc.
+            reason = str(e).replace(self.api_key, "***")
+            raise OcrUnavailableError(f"Không kết nối được Google Cloud Vision: {reason}") from None
 
         if resp.status_code != 200:
             reason = UNAVAILABLE_STATUS.get(resp.status_code, "Lỗi không xác định")
             raise OcrUnavailableError(f"Google Cloud Vision trả về HTTP {resp.status_code}: {reason}. "
-                                      f"Chi tiết: {resp.text[:300]}")
+                                      f"Chi tiết: {resp.text.replace(self.api_key, '***')[:300]}")
 
         result = resp.json()["responses"][0]
         if "error" in result:  # lỗi của riêng ảnh này (ảnh hỏng, quá lớn...)
