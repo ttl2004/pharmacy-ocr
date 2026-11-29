@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 
 from ..config import Settings, get_settings
+from ..images import create_image_store
 from ..jobs import JobRunner, make_handler
 from ..storage import ExtractionRepository, FeedbackRepository, PromptRepository, init_db
 from .auth import require_api_key
@@ -28,8 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         init_db(settings.db_path)
         app.state.prompts.seed_builtin()
-        settings.storage_dir.mkdir(parents=True, exist_ok=True)
-        handler = make_handler(settings, app.state.extractions, app.state.prompts)
+        handler = make_handler(settings, app.state.extractions, app.state.prompts, app.state.images)
         runner = JobRunner(app.state.extractions, handler, settings.worker_count, settings.worker_poll_seconds)
         app.state.runner = runner
         runner.start()
@@ -40,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Pharmacy OCR Service", lifespan=lifespan)
     app.state.settings = settings
+    app.state.images = create_image_store(settings)
     app.state.extractions = ExtractionRepository(settings.db_path)
     app.state.prompts = PromptRepository(settings.db_path)
     app.state.feedback = FeedbackRepository(settings.db_path)

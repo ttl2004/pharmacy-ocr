@@ -69,6 +69,13 @@ class Settings:
     # Ngưỡng tương đồng để coi là sửa nhẹ (feedback)
     minor_edit_threshold: float
 
+    # Kho ảnh S3/MinIO; s3_endpoint rỗng = lưu đĩa ở storage_dir
+    s3_endpoint: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_bucket: str = ""
+    s3_region: str = "us-east-1"
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
@@ -100,4 +107,9 @@ def get_settings() -> Settings:
         section_split_enabled=_to_bool(env("SECTION_SPLIT_ENABLED", "false")),
         section_min_found=int(env("SECTION_MIN_FOUND", "3")),
         minor_edit_threshold=float(env("MINOR_EDIT_THRESHOLD", "0.9")),
+        s3_endpoint=env("S3_ENDPOINT", "").strip(),
+        s3_access_key=env("S3_ACCESS_KEY", "").strip(),
+        s3_secret_key=env("S3_SECRET_KEY", "").strip(),
+        s3_bucket=env("S3_BUCKET", "").strip(),
+        s3_region=env("S3_REGION", "").strip() or "us-east-1",
     )
