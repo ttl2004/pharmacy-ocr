@@ -7,17 +7,19 @@ Thêm hướng OCR mới:
 """
 from ..config import Settings
 from ..constants import ENGINE_LOCAL, ENGINE_VISION
+from ..runtime_config import RuntimeConfig
 from .errors import OcrError, OcrImageError, OcrUnavailableError
 from .types import OcrLine, OcrResult
 
 __all__ = ["OcrError", "OcrImageError", "OcrLine", "OcrResult", "OcrUnavailableError", "create_engine"]
 
 
-def create_engine(method: str, settings: Settings):
+def create_engine(method: str, settings: Settings, config: RuntimeConfig):
+    """Vision lấy khóa/timeout từ cấu hình runtime; engine local lấy tham số tinh chỉnh từ env (`settings`)."""
     if method == ENGINE_VISION:
         from .vision import VisionEngine
 
-        return VisionEngine(settings.google_vision_api_key, timeout=settings.vision_timeout)
+        return VisionEngine(config.vision_api_key or "", timeout=config.vision_timeout)
 
     if method == ENGINE_LOCAL:
         from .local import LocalOcrEngine  # import chậm (Paddle, torch) -> chỉ import khi cần
@@ -26,4 +28,4 @@ def create_engine(method: str, settings: Settings):
                               enable_mkldnn=settings.ocr_enable_mkldnn,
                               det_limit_side_len=settings.ocr_det_limit_side)
 
-    raise ValueError(f"Cách thực hiện không hợp lệ: {method}")
+    raise ValueError(f"Engine OCR không hợp lệ: {method}")

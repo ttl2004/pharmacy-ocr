@@ -21,8 +21,7 @@ RUN pip install -e .
 COPY . .
 
 # SQLite và ảnh của các lần trích xuất (gắn volume trong compose).
-ENV DATA_DIR=/data \
-    OCR_ENGINE=vision
+ENV DATA_DIR=/data
 RUN mkdir -p /data
 
 EXPOSE 8000

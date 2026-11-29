@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI
 from ..config import Settings, get_settings
 from ..images import create_image_store
 from ..jobs import JobRunner, make_handler
+from ..runtime_config import PostgresRuntimeConfigReader
 from ..storage import ExtractionRepository, FeedbackRepository, PromptRepository, init_db
 from .auth import require_api_key
 from .errors import install_error_handlers
@@ -24,22 +25,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     if not settings.api_key:
         raise RuntimeError("Thiếu OCR_SERVICE_API_KEY trong .env")
+    if not settings.config_database_url:
+        raise RuntimeError("Thiếu OCR_CONFIG_DATABASE_URL trong .env")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         init_db(settings.db_path)
         app.state.prompts.seed_builtin()
+        # Mở pool không chờ: DB/migration chưa sẵn sàng thì worker tự chờ và thử lại, service vẫn lên.
+        app.state.runtime_config.open()
         handler = make_handler(settings, app.state.extractions, app.state.prompts, app.state.images)
-        runner = JobRunner(app.state.extractions, handler, settings.worker_count, settings.worker_poll_seconds)
+        runner = JobRunner(app.state.extractions, handler, settings.worker_count, settings.worker_poll_seconds,
+                           load_config=app.state.runtime_config.load)
         app.state.runner = runner
         runner.start()
         try:
             yield
         finally:
             runner.stop()
+            app.state.runtime_config.close()
 
     app = FastAPI(title="Pharmacy OCR Service", lifespan=lifespan)
     app.state.settings = settings
+    # Mỗi worker giữ tối đa 1 kết nối khi đọc snapshot, cộng dư cho các request tạo extraction / feedback.
+    app.state.runtime_config = PostgresRuntimeConfigReader(settings.config_database_url, settings.worker_count + 4)
     app.state.images = create_image_store(settings)
     app.state.extractions = ExtractionRepository(settings.db_path)
     app.state.prompts = PromptRepository(settings.db_path)
