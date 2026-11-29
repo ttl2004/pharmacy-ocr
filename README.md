@@ -78,13 +78,15 @@ Lỗi luôn có dạng `{"error": {"code": "...", "message": "..."}}`. Các mã 
 | `unsupported_format` | 415 |
 | `invalid_request` | 422 |
 | `internal_error` | 500 |
+| `config_unavailable` | 503 (tạo extraction, gửi feedback khi không đọc được cấu hình) |
 
 Hợp đồng JSON đầy đủ (request, response từng endpoint) nằm trong Linear issue **PHA-8**.
 
 ## Quyết định cần biết khi vận hành
 
 - **Vision tự dự phòng bằng OCR cục bộ**: Google Cloud Vision lỗi (mất mạng, sai key, hết quota) thì service tự làm lại toàn bộ ảnh bằng OCR cục bộ, không cần can thiệp. Kết quả ghi rõ engine đã dùng.
-- **Tách đoạn theo tiêu đề tắt mặc định**: bật bằng `SECTION_SPLIT_ENABLED=true`.
+- **Tách đoạn theo tiêu đề tắt mặc định**: bật bằng key `ocr.section_split.enabled` trong bảng `system_settings` của backend.
+- **Cấu hình đổi được khi đang chạy** (engine, model, khóa API, timeout, xử lý ảnh, tách đoạn, ngưỡng sửa nhẹ) nằm trong bảng `system_settings` (nhóm `ocr`) của backend, đọc theo từng job / request. DB cấu hình mất kết nối thì job vẫn `queued`, request tạo extraction và gửi feedback trả 503 `config_unavailable`.
 - **Dữ liệu giữ vĩnh viễn**: service không tự xoá extraction nào. Xoá thủ công bằng `DELETE /extractions/{id}`.
 - **Sao lưu do người vận hành tự làm**: cần sao lưu `data/ocr_service.db` (SQLite) và ảnh (thư mục `data/extractions/`, hoặc bucket S3 khi có `S3_ENDPOINT`). Hai thứ này đi cùng nhau, nên sao lưu cùng thời điểm.
 - **Kho ảnh**: mặc định lưu đĩa. Đặt `S3_ENDPOINT` thì ảnh đọc, ghi, chạy lại, xoá đều qua bucket S3/MinIO; kho lỗi thì request lỗi, không ghi xuống đĩa. Đưa ảnh cũ lên bucket ngay khi bật: `python tools/upload_images_to_s3.py` (chạy lại được, không xoá file gốc).
@@ -99,14 +101,10 @@ Sao chép `.env.example` thành `.env`. Các biến chính (mặc định trong 
 | Nhóm | Biến |
 |---|---|
 | API | `OCR_SERVICE_API_KEY` (bắt buộc với service), `OCR_SERVICE_URL` (`http://127.0.0.1:8000`, dùng cho Streamlit) |
-| LLM | `DEEPSEEK_API_KEY` (bắt buộc cho tách thông tin; thiếu thì service vẫn chạy nhưng job báo lỗi), `DEEPSEEK_BASE_URL` (`https://api.deepseek.com`), `DEEPSEEK_MODEL` (`deepseek-chat`), `LLM_TIMEOUT` (180) |
-| Google Vision | `GOOGLE_VISION_API_KEY` (thiếu thì tự dùng OCR cục bộ), `VISION_TIMEOUT` (60) |
+| Cấu hình runtime | `OCR_CONFIG_DATABASE_URL` (bắt buộc): DSN tài khoản chỉ đọc PostgreSQL của backend |
 | OCR cục bộ | `OCR_THREADS` (0 = tự chọn), `OCR_ENABLE_MKLDNN` (true), `OCR_DET_LIMIT_SIDE` (1600), `MODELS_DIR` (thư mục `models/`) |
-| Engine mặc định | `OCR_ENGINE` (`vision` hoặc `local`, mặc định `vision`) |
 | Worker | `WORKER_COUNT` (1), `WORKER_POLL_SECONDS` (1.0) |
-| Ảnh tải lên | `MAX_IMAGES` (20), `MAX_IMAGE_MB` (5), `IMAGE_MAX_SIDE` (2400), `IMAGE_QUALITY` (85) |
-| Tách đoạn | `SECTION_SPLIT_ENABLED` (false), `SECTION_MIN_FOUND` (3) |
-| Feedback | `MINOR_EDIT_THRESHOLD` (0.9): độ tương đồng tối thiểu để coi là sửa nhẹ |
+| Ảnh tải lên | `MAX_IMAGES` (20), `MAX_IMAGE_MB` (5) |
 | Dữ liệu | `DATA_DIR` (`data/`), `DB_PATH` (`DATA_DIR/ocr_service.db`), `STORAGE_DIR` (`DATA_DIR/extractions`) |
 | Kho S3/MinIO | `S3_ENDPOINT` (trống = lưu đĩa), `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` (bắt buộc khi có endpoint), `S3_REGION` (`us-east-1`) |
 
@@ -122,7 +120,8 @@ ui/                          Công cụ nội bộ, client HTTP (không import o
   page_stats.py              Thống kê
   page_prompts.py            Quản lý prompt
 src/ocr_baseline/            Service
-  config.py                  Đọc cấu hình từ .env
+  config.py                  Đọc cấu hình từ .env (áp dụng lúc khởi động)
+  runtime_config/            Đọc cấu hình runtime nhóm "ocr" từ PostgreSQL của backend
   constants.py               Mã engine, trạng thái, chế độ chạy lại
   pipeline.py                Các bước dùng chung: OCR ảnh (Vision, dự phòng local), ghép văn bản, trích xuất
   prompts.py                 Prompt có phiên bản
@@ -148,7 +147,7 @@ python3 -m venv .venv
 .venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install --no-deps vietocr==0.3.13
 .venv/bin/pip install -e ".[dev]"
-cp .env.example .env          # điền OCR_SERVICE_API_KEY, DEEPSEEK_API_KEY, GOOGLE_VISION_API_KEY
+cp .env.example .env          # điền OCR_SERVICE_API_KEY, OCR_CONFIG_DATABASE_URL (khóa Vision/DeepSeek nằm trong DB)
 
 # Service (không có biến module `app`, phải dùng --factory)
 .venv/bin/uvicorn ocr_baseline.api.app:create_app --factory --port 8000
