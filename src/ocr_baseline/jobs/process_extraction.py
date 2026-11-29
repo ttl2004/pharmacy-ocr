@@ -6,7 +6,7 @@ from typing import Callable
 from ..config import Settings
 from ..constants import MODE_FULL
 from ..extraction import LlmError
-from ..images import image_file, load_bgr
+from ..images import ImageStore, create_image_store, decode_image, read_image
 from ..ocr import OcrError, create_engine
 from ..pipeline import build_result, run_ocr
 from ..storage import ExtractionRepository, PromptRepository
@@ -31,10 +31,11 @@ def _engine_getter(settings: Settings) -> Callable[[str], object]:
     return get_engine
 
 
-def make_handler(settings: Settings, extractions: ExtractionRepository,
-                 prompts: PromptRepository) -> Callable[[str], None]:
+def make_handler(settings: Settings, extractions: ExtractionRepository, prompts: PromptRepository,
+                 images: ImageStore | None = None) -> Callable[[str], None]:
     """Tạo handler nhận id extraction. OcrError/LlmError ghi thành failed; lỗi khác để JobRunner xử lý."""
     get_engine = _engine_getter(settings)
+    store = images or create_image_store(settings)
 
     def handle(id: str) -> None:
         row = extractions.get(id)
@@ -47,8 +48,11 @@ def make_handler(settings: Settings, extractions: ExtractionRepository,
             return
         try:
             if row.mode == MODE_FULL:
-                images = [load_bgr(image_file(settings.storage_dir, rec)) for rec in extractions.list_images(id)]
-                outcome = run_ocr(images, settings, get_engine)
+                contents = [read_image(store, rec) for rec in extractions.list_images(id)]
+                if any(content is None for content in contents):
+                    extractions.mark_failed(id, "Thiếu file ảnh")
+                    return
+                outcome = run_ocr([decode_image(content) for content in contents], settings, get_engine)
                 ocr_clean = clean_ocr_text(outcome.raw)
                 extractions.mark_ocr(id, outcome.engine, outcome.raw, ocr_clean)
             else:

@@ -1,7 +1,6 @@
 """Tối ưu ảnh về WebP và đọc ảnh thành mảng BGR cho OCR."""
 import io
 from dataclasses import dataclass
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -51,8 +50,3 @@ def decode_image(data: bytes) -> np.ndarray:
     if img is None:
         raise ValueError("Không đọc được file ảnh")
     return img
-
-
-def load_bgr(path: Path) -> np.ndarray:
-    # np.fromfile + imdecode thay cho cv2.imread để đọc được đường dẫn có dấu tiếng Việt
-    return decode_image(np.fromfile(str(path), dtype=np.uint8).tobytes())

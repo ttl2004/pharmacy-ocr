@@ -2,12 +2,12 @@
 from uuid import uuid4
 
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 
 from ..constants import (IMAGE_CONTENT_TYPE, MODE_FULL, MODE_LLM_ONLY, STATUS_FAILED,
                          STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)
 from ..images import (UploadRejected, check_count, check_image, copy_images, delete_images,
-                      image_file, optimize_to_webp, save_images)
+                      optimize_to_webp, read_image, save_images)
 from ..profiles import FIELD_KEYS
 from ..text import compare_fields
 from .dependencies import resolve_prompt
@@ -43,10 +43,10 @@ def create_extraction(request: Request,
     extraction_id = uuid4().hex
     try:
         # save_images nằm trong try để lỗi ghi giữa chừng không để lại file mồ côi.
-        records = save_images(settings.storage_dir, extraction_id, optimized)
+        records = save_images(state.images, extraction_id, optimized)
         state.extractions.create(extraction_id, prompt.id, MODE_FULL, records)
     except Exception:
-        delete_images(settings.storage_dir, extraction_id)
+        delete_images(state.images, extraction_id)
         raise
     return JSONResponse(status_code=202, content={"id": extraction_id, "status": STATUS_QUEUED})
 
@@ -69,10 +69,10 @@ def get_extraction_image(extraction_id: str, index: int, request: Request):
     record = next((r for r in state.extractions.list_images(extraction_id) if r.index == index), None)
     if record is None:
         raise api_error("not_found", f"Không tìm thấy ảnh {index} của extraction {extraction_id}")
-    path = image_file(state.settings.storage_dir, record)
-    if not path.is_file():
+    content = read_image(state.images, record)
+    if content is None:
         raise api_error("not_found", f"Thiếu file ảnh {index} của extraction {extraction_id}")
-    return FileResponse(path, media_type=IMAGE_CONTENT_TYPE)
+    return Response(content=content, media_type=IMAGE_CONTENT_TYPE)
 
 
 @router.delete("/extractions/{extraction_id}")
@@ -85,7 +85,7 @@ def delete_extraction(extraction_id: str, request: Request):
     if row.status == STATUS_RUNNING:
         raise api_error("invalid_state", "Extraction đang chạy, không thể xoá")
     state.extractions.delete(extraction_id)
-    delete_images(state.settings.storage_dir, extraction_id)
+    delete_images(state.images, extraction_id)
     return Response(status_code=204)
 
 
@@ -93,7 +93,6 @@ def delete_extraction(extraction_id: str, request: Request):
 def rerun_extraction(extraction_id: str, body: RerunBody, request: Request):
     """Chạy lại extraction (full hoặc llm_only) thành bản mới, bản cũ bị thay thế (202)."""
     state = request.app.state
-    storage_dir = state.settings.storage_dir
     old = state.extractions.get(extraction_id)
     if old is None:
         raise api_error("not_found", f"Không tìm thấy extraction {extraction_id}")
@@ -110,10 +109,13 @@ def rerun_extraction(extraction_id: str, body: RerunBody, request: Request):
     ocr_kwargs = ({"engine": old.engine, "ocr_raw": old.ocr_raw, "ocr_clean": old.ocr_clean}
                   if llm_only else {})
     try:
-        records = copy_images(storage_dir, old.id, new_id, state.extractions.list_images(old.id))
+        records = copy_images(state.images, old.id, new_id, state.extractions.list_images(old.id))
         state.extractions.create(new_id, prompt.id, body.mode, records, rerun_of=old.id, **ocr_kwargs)
+    except FileNotFoundError as e:
+        delete_images(state.images, new_id)
+        raise api_error("not_found", f"Thiếu file ảnh của extraction {extraction_id}") from e
     except Exception:
-        delete_images(storage_dir, new_id)
+        delete_images(state.images, new_id)
         raise
     return JSONResponse(status_code=202, content={"id": new_id, "status": STATUS_QUEUED})
 
