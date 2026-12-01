@@ -24,15 +24,17 @@ def create_extraction(request: Request,
                       prompt_id: int | None = Form(None)):
     """Nhận ảnh, tối ưu thành WebP, lưu và xếp job vào hàng đợi (202)."""
     state = request.app.state
-    settings = state.settings
-    config = load_runtime_config_or_503(state)  # đọc trước khi đọc byte ảnh
+    config = request.state.upload_config
     try:
-        check_count(len(images), settings.max_images)
+        check_count(len(images), config.max_images)
         raw: list[bytes] = []
         for i, f in enumerate(images):
             # Đọc tối đa max+1 byte là đủ để phát hiện ảnh quá lớn.
-            data = f.file.read(settings.max_image_bytes + 1)
-            check_image(data, i, settings.max_image_bytes)
+            read_limit = config.max_image_bytes + 1
+            if f.size is not None:
+                read_limit = min(read_limit, f.size)
+            data = f.file.read(read_limit)
+            check_image(data, i, config.max_image_bytes)
             raw.append(data)
 
         prompt = resolve_prompt(state, prompt_id)
