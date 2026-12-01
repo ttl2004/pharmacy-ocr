@@ -46,10 +46,6 @@ class Settings:
     worker_count: int
     worker_poll_seconds: float
 
-    # Giới hạn ảnh tải lên
-    max_images: int
-    max_image_bytes: int
-
     # Kho ảnh S3/MinIO; s3_endpoint rỗng = lưu đĩa ở storage_dir
     s3_endpoint: str = ""
     s3_access_key: str = ""
@@ -75,8 +71,6 @@ def get_settings() -> Settings:
         ocr_det_limit_side=int(env("OCR_DET_LIMIT_SIDE", "1600")),
         worker_count=int(env("WORKER_COUNT", "1")),
         worker_poll_seconds=float(env("WORKER_POLL_SECONDS", "1.0")),
-        max_images=int(env("MAX_IMAGES", "20")),
-        max_image_bytes=int(env("MAX_IMAGE_MB", "5")) * 1024 * 1024,
         s3_endpoint=env("S3_ENDPOINT", "").strip(),
         s3_access_key=env("S3_ACCESS_KEY", "").strip(),
         s3_secret_key=env("S3_SECRET_KEY", "").strip(),
