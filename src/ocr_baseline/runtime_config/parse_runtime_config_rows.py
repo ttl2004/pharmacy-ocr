@@ -26,6 +26,9 @@ _KEY_SPECS: dict[str, tuple[str, str, bool, Callable[[Any], bool] | None, str]] 
     "ocr.extraction.timeout_seconds": ("extraction_timeout", _NUMBER, False, _positive, "> 0"),
     "ocr.section_split.enabled": ("section_split_enabled", _BOOLEAN, False, None, ""),
     "ocr.section_split.min_found": ("section_min_found", _INTEGER, False, lambda v: v >= 1, ">= 1"),
+    "ocr.upload.max_images": ("max_images", _INTEGER, False, lambda v: 1 <= v <= 1000, "trong 1..1000"),
+    "ocr.upload.max_image_mb": ("max_image_mb", _INTEGER, False, lambda v: 1 <= v <= 8589934591,
+                                "trong 1..8589934591"),
     "ocr.image.max_side": ("image_max_side", _INTEGER, False, _positive, "> 0"),
     "ocr.image.quality": ("image_quality", _INTEGER, False, lambda v: 1 <= v <= 100, "trong 1..100"),
     "ocr.feedback.minor_edit_threshold": ("minor_edit_threshold", _NUMBER, False, lambda v: 0 <= v <= 1,
@@ -59,7 +62,7 @@ def _coerce(key: str, kind: str, nullable: bool, raw: Any) -> Any:
 
 
 def parse_runtime_config_rows(rows: dict[str, Any]) -> RuntimeConfig:
-    """Kiểm đủ 13 key, kiểu và miền giá trị. View rỗng = chưa seed -> coi là chưa khả dụng (thử lại sau)."""
+    """Kiểm đủ các key, kiểu và miền giá trị. View rỗng = chưa seed -> coi là chưa khả dụng (thử lại sau)."""
     if not rows:
         raise RuntimeConfigUnavailableError("Chưa có cấu hình OCR trong DB (chưa seed)")
     values: dict[str, Any] = {}

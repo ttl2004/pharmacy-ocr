@@ -86,6 +86,7 @@ Hợp đồng JSON đầy đủ (request, response từng endpoint) nằm trong 
 
 - **Vision tự dự phòng bằng OCR cục bộ**: Google Cloud Vision lỗi (mất mạng, sai key, hết quota) thì service tự làm lại toàn bộ ảnh bằng OCR cục bộ, không cần can thiệp. Kết quả ghi rõ engine đã dùng.
 - **Tách đoạn theo tiêu đề tắt mặc định**: bật bằng key `ocr.section_split.enabled` trong bảng `system_settings` của backend.
+- **Giới hạn tải ảnh** áp dụng cho mỗi lần gọi `POST /extractions`, kể cả từ Streamlit. Hai khóa trong `system_settings` là `ocr.upload.max_images` (mặc định 20 ảnh mỗi yêu cầu) và `ocr.upload.max_image_mb` (mặc định 5 MiB mỗi ảnh). Service đọc lại cả hai trước khi xử lý yêu cầu tải ảnh tiếp theo.
 - **Cấu hình đổi được khi đang chạy** (engine, model, khóa API, timeout, xử lý ảnh, tách đoạn, ngưỡng sửa nhẹ) nằm trong bảng `system_settings` (nhóm `ocr`) của backend, đọc theo từng job / request. DB cấu hình mất kết nối thì job vẫn `queued`, request tạo extraction và gửi feedback trả 503 `config_unavailable`.
 - **Dữ liệu giữ vĩnh viễn**: service không tự xoá extraction nào. Xoá thủ công bằng `DELETE /extractions/{id}`.
 - **Sao lưu do người vận hành tự làm**: cần sao lưu `data/ocr_service.db` (SQLite) và ảnh (thư mục `data/extractions/`, hoặc bucket S3 khi có `S3_ENDPOINT`). Hai thứ này đi cùng nhau, nên sao lưu cùng thời điểm.
@@ -104,7 +105,6 @@ Sao chép `.env.example` thành `.env`. Các biến chính (mặc định trong 
 | Cấu hình runtime | `OCR_CONFIG_DATABASE_URL` (bắt buộc): DSN tài khoản chỉ đọc PostgreSQL của backend |
 | OCR cục bộ | `OCR_THREADS` (0 = tự chọn), `OCR_ENABLE_MKLDNN` (true), `OCR_DET_LIMIT_SIDE` (1600), `MODELS_DIR` (thư mục `models/`) |
 | Worker | `WORKER_COUNT` (1), `WORKER_POLL_SECONDS` (1.0) |
-| Ảnh tải lên | `MAX_IMAGES` (20), `MAX_IMAGE_MB` (5) |
 | Dữ liệu | `DATA_DIR` (`data/`), `DB_PATH` (`DATA_DIR/ocr_service.db`), `STORAGE_DIR` (`DATA_DIR/extractions`) |
 | Kho S3/MinIO | `S3_ENDPOINT` (trống = lưu đĩa), `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` (bắt buộc khi có endpoint), `S3_REGION` (`us-east-1`) |
 

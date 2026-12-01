@@ -33,6 +33,12 @@ class RuntimeConfig:
     extraction_timeout: float
     section_split_enabled: bool
     section_min_found: int
+    max_images: int
+    max_image_mb: int
     image_max_side: int
     image_quality: int
     minor_edit_threshold: float
+
+    @property
+    def max_image_bytes(self) -> int:
+        return self.max_image_mb * 1024 * 1024
