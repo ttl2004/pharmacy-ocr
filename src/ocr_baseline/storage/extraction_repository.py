@@ -15,7 +15,10 @@ def _row_to_extraction(row) -> ExtractionRow:
         engine=row["engine"], llm_model=row["llm_model"], ocr_raw=row["ocr_raw"],
         ocr_clean=row["ocr_clean"], result=json.loads(result) if result else None,
         created_at=row["created_at"], updated_at=row["updated_at"],
-        started_at=row["started_at"], finished_at=row["finished_at"])
+        started_at=row["started_at"], finished_at=row["finished_at"],
+        text_only=bool(row["text_only"]), document_kind=row["document_kind"],
+        document_path=row["document_path"], extraction_method=row["extraction_method"],
+        pages=json.loads(row["pages_json"]) if row["pages_json"] else None)
 
 
 class ExtractionRepository:
@@ -24,14 +27,17 @@ class ExtractionRepository:
 
     def create(self, id: str, prompt_id: int, mode: str, images: list[ImageRecord], *,
                rerun_of: str | None = None, engine: str | None = None,
-               ocr_raw: str | None = None, ocr_clean: str | None = None) -> None:
+               ocr_raw: str | None = None, ocr_clean: str | None = None, text_only: bool = False,
+               document_kind: str | None = None, document_path: str | None = None) -> None:
         """Tạo extraction ở trạng thái queued. Có rerun_of thì đánh dấu bản cũ bị thay thế (cùng transaction)."""
         now = now_iso()
         with write_transaction(self.db_path) as conn:
             conn.execute(
                 "INSERT INTO extractions (id, status, mode, rerun_of, prompt_id, engine, ocr_raw, ocr_clean, "
-                "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (id, STATUS_QUEUED, mode, rerun_of, prompt_id, engine, ocr_raw, ocr_clean, now, now))
+                "text_only, document_kind, document_path, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (id, STATUS_QUEUED, mode, rerun_of, prompt_id, engine, ocr_raw, ocr_clean,
+                 int(text_only), document_kind, document_path, now, now))
             conn.executemany(
                 "INSERT INTO extraction_images (extraction_id, idx, path, width, height, bytes) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
@@ -75,10 +81,19 @@ class ExtractionRepository:
                                "WHERE status = ?", (STATUS_QUEUED, now_iso(), STATUS_RUNNING))
             return cur.rowcount
 
-    def mark_ocr(self, id: str, engine: str, ocr_raw: str, ocr_clean: str) -> None:
+    def mark_ocr(self, id: str, engine: str | None, ocr_raw: str, ocr_clean: str,
+                 method: str | None = None, pages: list | None = None) -> None:
         with connect(self.db_path) as conn:
-            conn.execute("UPDATE extractions SET engine = ?, ocr_raw = ?, ocr_clean = ?, updated_at = ? "
-                         "WHERE id = ?", (engine, ocr_raw, ocr_clean, now_iso(), id))
+            conn.execute("UPDATE extractions SET engine = ?, ocr_raw = ?, ocr_clean = ?, extraction_method = ?, "
+                         "pages_json = ?, updated_at = ? WHERE id = ?",
+                         (engine, ocr_raw, ocr_clean, method, json.dumps(pages) if pages else None, now_iso(), id))
+
+    def mark_text_succeeded(self, id: str) -> None:
+        """Xong job chỉ trích text: không có result."""
+        now = now_iso()
+        with connect(self.db_path) as conn:
+            conn.execute("UPDATE extractions SET status = ?, error = NULL, finished_at = ?, updated_at = ? "
+                         "WHERE id = ?", (STATUS_SUCCEEDED, now, now, id))
 
     def mark_succeeded(self, id: str, llm_model: str, result: dict) -> None:
         now = now_iso()

@@ -33,6 +33,9 @@ def extraction_to_json(row: ExtractionRow, images: list[ImageRecord], prompt: Pr
             for im in images
         ],
         "ocr": {"raw": row.ocr_raw or "", "clean": row.ocr_clean or ""} if has_ocr else None,
+        "text_only": row.text_only,
+        "extraction_method": row.extraction_method,
+        "pages": row.pages,
         "result": row.result if row.status == STATUS_SUCCEEDED else None,
         "feedback": feedback_to_json(feedback) if feedback is not None else None,
     }

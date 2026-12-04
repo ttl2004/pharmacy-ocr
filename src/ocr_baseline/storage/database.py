@@ -85,8 +85,26 @@ def write_transaction(db_path: Path):
             raise
 
 
+# Cột thêm sau bản schema đầu: DB đang chạy được bổ sung bằng ALTER TABLE lúc khởi động
+_ADDED_EXTRACTION_COLUMNS = (
+    ("text_only", "INTEGER NOT NULL DEFAULT 0"),  # 1 = chỉ trích text, không gọi LLM
+    ("document_kind", "TEXT"),                    # pdf | docx; NULL = ảnh
+    ("document_path", "TEXT"),                    # key của tài liệu trong kho
+    ("extraction_method", "TEXT"),
+    ("pages_json", "TEXT"),
+)
+
+
+def _ensure_columns(conn) -> None:
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(extractions)")}
+    for name, definition in _ADDED_EXTRACTION_COLUMNS:
+        if name not in existing:
+            conn.execute(f"ALTER TABLE extractions ADD COLUMN {name} {definition}")
+
+
 def init_db(db_path: Path) -> None:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with connect(db_path) as conn:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
+        _ensure_columns(conn)

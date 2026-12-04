@@ -15,6 +15,7 @@ from ..storage import ExtractionRepository, FeedbackRepository, PromptRepository
 from .auth import require_api_key
 from .errors import install_error_handlers
 from .request_guard import install_request_guard
+from .routes_create_extraction import router as create_extraction_router
 from .routes_extractions import router as extractions_router
 from .routes_prompts import router as prompts_router
 from .routes_stats_parse import router as stats_parse_router
@@ -55,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.feedback = FeedbackRepository(settings.db_path)
     install_error_handlers(app)
     install_request_guard(app, settings)
+    app.include_router(create_extraction_router, prefix="/api/v1", dependencies=[Depends(require_api_key)])
     app.include_router(extractions_router, prefix="/api/v1", dependencies=[Depends(require_api_key)])
     app.include_router(stats_parse_router, prefix="/api/v1", dependencies=[Depends(require_api_key)])
     app.include_router(prompts_router, prefix="/api/v1", dependencies=[Depends(require_api_key)])
