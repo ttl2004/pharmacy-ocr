@@ -10,6 +10,12 @@ class RerunBody(BaseModel):
     prompt_id: int | None = None
 
 
+class FieldsBody(BaseModel):
+    """Trích field từ text đã được người dùng duyệt."""
+    text: str = Field(min_length=1, max_length=200_000)
+    prompt_id: int | None = None
+
+
 class FeedbackBody(BaseModel):
     """Đánh giá và bản duyệt cuối của người dùng."""
     rating: int = Field(ge=1, le=5)

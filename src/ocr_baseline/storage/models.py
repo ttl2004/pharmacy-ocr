@@ -29,6 +29,11 @@ class ExtractionRow:
     updated_at: str
     started_at: str | None
     finished_at: str | None
+    text_only: bool = False
+    document_kind: str | None = None
+    document_path: str | None = None
+    extraction_method: str | None = None
+    pages: list | None = None
 
 
 @dataclass(frozen=True)

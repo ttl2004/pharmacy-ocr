@@ -30,7 +30,8 @@ def install_request_guard(app: FastAPI, settings: Settings) -> None:
                 except ApiError as e:
                     return JSONResponse(status_code=e.status_code, content=_body(e.code, e.message))
                 request.state.upload_config = config
-                max_body = config.max_images * config.max_image_bytes + _OVERHEAD_BYTES
+                max_body = max(config.max_images * config.max_image_bytes,
+                               config.max_document_bytes) + _OVERHEAD_BYTES
             length = request.headers.get("content-length")
             if length and length.isdigit() and int(length) > max_body:
                 return JSONResponse(status_code=ERROR_STATUS["image_too_large"],
