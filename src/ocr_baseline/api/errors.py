@@ -11,6 +11,8 @@ log = logging.getLogger(__name__)
 ERROR_STATUS = {
     "too_many_images": 400,
     "image_too_large": 413,
+    "document_too_large": 413,
+    "too_many_pages": 400,
     "unsupported_format": 415,
     "not_found": 404,
     "invalid_state": 409,

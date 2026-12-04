@@ -38,7 +38,14 @@ class RuntimeConfig:
     image_max_side: int
     image_quality: int
     minor_edit_threshold: float
+    # Giới hạn tài liệu HDSD (PDF/DOCX); key tuỳ chọn trong DB, thiếu thì dùng mặc định
+    max_document_mb: int = 20
+    max_pdf_pages: int = 30
 
     @property
     def max_image_bytes(self) -> int:
         return self.max_image_mb * 1024 * 1024
+
+    @property
+    def max_document_bytes(self) -> int:
+        return self.max_document_mb * 1024 * 1024

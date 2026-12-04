@@ -54,8 +54,9 @@ Tất cả endpoint nằm dưới prefix `/api/v1` và cần header `X-API-Key`.
 
 | Method | Đường dẫn | Chức năng |
 |---|---|---|
-| POST | `/extractions` | Gửi ảnh (multipart, field `images[]`, tuỳ chọn `prompt_id`), trả `202` |
-| GET | `/extractions/{id}` | Trạng thái, ảnh, văn bản OCR, kết quả, bản duyệt |
+| POST | `/extractions` | Gửi ảnh (multipart, field `images[]`) hoặc một tài liệu PDF/DOCX (field `document`); tuỳ chọn `prompt_id`, `text_only` (chỉ trích text, không gọi LLM), trả `202` |
+| POST | `/extractions/fields` | Trích field từ text đã duyệt (JSON `text`, tuỳ chọn `prompt_id`), trả `202` |
+| GET | `/extractions/{id}` | Trạng thái, ảnh, văn bản OCR, cách trích (`extraction_method`, `pages`), kết quả, bản duyệt |
 | GET | `/extractions/{id}/images/{index}` | Tải ảnh WebP đã tối ưu |
 | POST | `/extractions/{id}/rerun` | Chạy lại (`mode`: `full` hoặc `llm_only`, tuỳ chọn `prompt_id`), trả `202` |
 | PUT | `/extractions/{id}/feedback` | Lưu `rating` 1-5 và `final_fields`, trả bảng độ lệch so với đề xuất |
@@ -76,6 +77,8 @@ Lỗi luôn có dạng `{"error": {"code": "...", "message": "..."}}`. Các mã 
 | `invalid_state` | 409 |
 | `image_too_large` | 413 |
 | `unsupported_format` | 415 |
+| `document_too_large` | 413 |
+| `too_many_pages` | 400 |
 | `invalid_request` | 422 |
 | `internal_error` | 500 |
 | `config_unavailable` | 503 (tạo extraction, gửi feedback khi không đọc được cấu hình) |
@@ -87,6 +90,7 @@ Hợp đồng JSON đầy đủ (request, response từng endpoint) nằm trong 
 - **Vision tự dự phòng bằng OCR cục bộ**: Google Cloud Vision lỗi (mất mạng, sai key, hết quota) thì service tự làm lại toàn bộ ảnh bằng OCR cục bộ, không cần can thiệp. Kết quả ghi rõ engine đã dùng.
 - **Tách đoạn theo tiêu đề tắt mặc định**: bật bằng key `ocr.section_split.enabled` trong bảng `system_settings` của backend.
 - **Giới hạn tải ảnh** áp dụng cho mỗi lần gọi `POST /extractions`, kể cả từ Streamlit. Hai khóa trong `system_settings` là `ocr.upload.max_images` (mặc định 20 ảnh mỗi yêu cầu) và `ocr.upload.max_image_mb` (mặc định 5 MiB mỗi ảnh). Service đọc lại cả hai trước khi xử lý yêu cầu tải ảnh tiếp theo.
+- **Tài liệu HDSD**: PDF được xử lý theo từng trang (trang có lớp text đọc thẳng, trang scan render rồi OCR); DOCX lấy đoạn văn và bảng, không OCR ảnh nhúng. Giới hạn: `ocr.upload.max_document_mb` (mặc định 20) và `ocr.upload.max_pdf_pages` (mặc định 30), hai key này được phép chưa có trong DB.
 - **Cấu hình đổi được khi đang chạy** (engine, model, khóa API, timeout, xử lý ảnh, tách đoạn, ngưỡng sửa nhẹ) nằm trong bảng `system_settings` (nhóm `ocr`) của backend, đọc theo từng job / request. DB cấu hình mất kết nối thì job vẫn `queued`, request tạo extraction và gửi feedback trả 503 `config_unavailable`.
 - **Dữ liệu giữ vĩnh viễn**: service không tự xoá extraction nào. Xoá thủ công bằng `DELETE /extractions/{id}`.
 - **Sao lưu do người vận hành tự làm**: cần sao lưu `data/ocr_service.db` (SQLite) và ảnh (thư mục `data/extractions/`, hoặc bucket S3 khi có `S3_ENDPOINT`). Hai thứ này đi cùng nhau, nên sao lưu cùng thời điểm.

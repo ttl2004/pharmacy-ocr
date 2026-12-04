@@ -6,12 +6,13 @@ from typing import Callable
 from ..config import Settings
 from ..constants import ENGINE_VISION, MODE_FULL
 from ..extraction import LlmError
-from ..images import ImageStore, create_image_store, decode_image, read_image
+from ..images import ImageStore, UploadRejected, create_image_store
 from ..ocr import OcrError, create_engine
-from ..pipeline import build_result, run_ocr
+from ..pipeline import build_result
 from ..runtime_config import RuntimeConfig
 from ..storage import ExtractionRepository, PromptRepository
 from ..text import clean_ocr_text
+from .extract_source_text import MissingSourceFile, extract_source_text
 
 logger = logging.getLogger(__name__)
 
@@ -61,23 +62,22 @@ def make_handler(settings: Settings, extractions: ExtractionRepository, prompts:
             return
         try:
             if row.mode == MODE_FULL:
-                contents = [read_image(store, rec) for rec in extractions.list_images(id)]
-                if any(content is None for content in contents):
-                    extractions.mark_failed(id, "Thiếu file ảnh")
-                    return
-                outcome = run_ocr([decode_image(content) for content in contents], config,
-                                  lambda method: get_engine(method, config))
-                ocr_clean = clean_ocr_text(outcome.raw)
-                extractions.mark_ocr(id, outcome.engine, outcome.raw, ocr_clean)
+                source = extract_source_text(row, extractions, store, config,
+                                             lambda method: get_engine(method, config))
+                ocr_clean = clean_ocr_text(source.text)
+                extractions.mark_ocr(id, source.engine, source.text, ocr_clean, source.method, source.pages)
             else:
-                # llm_only: dùng lại text đã chép lúc rerun
+                # llm_only: dùng lại text đã chép lúc rerun hoặc text đã duyệt gửi lên
                 ocr_clean = row.ocr_clean or ""
             if not ocr_clean.strip():
                 extractions.mark_failed(id, "OCR không đọc được chữ nào")
                 return
+            if row.text_only:
+                extractions.mark_text_succeeded(id)
+                return
             result, llm_model = build_result(ocr_clean, prompt, config)
             extractions.mark_succeeded(id, llm_model, result)
-        except (OcrError, LlmError) as e:
+        except (OcrError, LlmError, UploadRejected, MissingSourceFile) as e:
             extractions.mark_failed(id, str(e))
 
     return handle
