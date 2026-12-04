@@ -1,13 +1,13 @@
-"""Endpoint extraction: tạo, xem, tải ảnh, chạy lại, lưu feedback, xoá."""
+"""Endpoint extraction: xem, tải ảnh, chạy lại, lưu feedback, xoá. Tạo mới ở routes_create_extraction."""
 from uuid import uuid4
 
-from fastapi import APIRouter, File, Form, Request, Response, UploadFile
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 
-from ..constants import (IMAGE_CONTENT_TYPE, MODE_FULL, MODE_LLM_ONLY, STATUS_FAILED,
+from ..constants import (IMAGE_CONTENT_TYPE, MODE_LLM_ONLY, STATUS_FAILED,
                          STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)
-from ..images import (UploadRejected, check_count, check_image, copy_images, delete_images,
-                      optimize_to_webp, read_image, save_images)
+from ..documents import DOCUMENT_CONTENT_TYPES
+from ..images import copy_images, delete_images, read_image
 from ..profiles import FIELD_KEYS
 from ..text import compare_fields
 from .dependencies import load_runtime_config_or_503, resolve_prompt
@@ -16,42 +16,6 @@ from .schemas import FeedbackBody, RerunBody
 from .serializers import extraction_to_json
 
 router = APIRouter()
-
-
-@router.post("/extractions")
-def create_extraction(request: Request,
-                      images: list[UploadFile] = File(..., alias="images[]"),
-                      prompt_id: int | None = Form(None)):
-    """Nhận ảnh, tối ưu thành WebP, lưu và xếp job vào hàng đợi (202)."""
-    state = request.app.state
-    config = request.state.upload_config
-    try:
-        check_count(len(images), config.max_images)
-        raw: list[bytes] = []
-        for i, f in enumerate(images):
-            # Đọc tối đa max+1 byte là đủ để phát hiện ảnh quá lớn.
-            read_limit = config.max_image_bytes + 1
-            if f.size is not None:
-                read_limit = min(read_limit, f.size)
-            data = f.file.read(read_limit)
-            check_image(data, i, config.max_image_bytes)
-            raw.append(data)
-
-        prompt = resolve_prompt(state, prompt_id)
-
-        optimized = [optimize_to_webp(d, config.image_max_side, config.image_quality) for d in raw]
-    except UploadRejected as e:
-        raise api_error(e.code, e.message) from e
-
-    extraction_id = uuid4().hex
-    try:
-        # save_images nằm trong try để lỗi ghi giữa chừng không để lại file mồ côi.
-        records = save_images(state.images, extraction_id, optimized)
-        state.extractions.create(extraction_id, prompt.id, MODE_FULL, records)
-    except Exception:
-        delete_images(state.images, extraction_id)
-        raise
-    return JSONResponse(status_code=202, content={"id": extraction_id, "status": STATUS_QUEUED})
 
 
 @router.get("/extractions/{extraction_id}")
@@ -92,6 +56,18 @@ def delete_extraction(extraction_id: str, request: Request):
     return Response(status_code=204)
 
 
+def _copy_document(store, old, new_id: str) -> dict:
+    """Chép tài liệu PDF/DOCX sang extraction mới; trả tham số tương ứng cho `create` (rỗng nếu nguồn là ảnh)."""
+    if not old.document_kind:
+        return {}
+    key = f"{new_id}/document.{old.document_kind}"
+    data = store.get(old.document_path)
+    if data is None:
+        raise FileNotFoundError(old.document_path)
+    store.put(key, data, DOCUMENT_CONTENT_TYPES[old.document_kind])
+    return {"document_kind": old.document_kind, "document_path": key}
+
+
 @router.post("/extractions/{extraction_id}/rerun")
 def rerun_extraction(extraction_id: str, body: RerunBody, request: Request):
     """Chạy lại extraction (full hoặc llm_only) thành bản mới, bản cũ bị thay thế (202)."""
@@ -113,7 +89,9 @@ def rerun_extraction(extraction_id: str, body: RerunBody, request: Request):
                   if llm_only else {})
     try:
         records = copy_images(state.images, old.id, new_id, state.extractions.list_images(old.id))
-        state.extractions.create(new_id, prompt.id, body.mode, records, rerun_of=old.id, **ocr_kwargs)
+        document = _copy_document(state.images, old, new_id)
+        state.extractions.create(new_id, prompt.id, body.mode, records, rerun_of=old.id,
+                                 text_only=old.text_only and not llm_only, **document, **ocr_kwargs)
     except FileNotFoundError as e:
         delete_images(state.images, new_id)
         raise api_error("not_found", f"Thiếu file ảnh của extraction {extraction_id}") from e
@@ -133,7 +111,7 @@ def put_feedback(extraction_id: str, body: FeedbackBody, request: Request):
     row = state.extractions.get(extraction_id)
     if row is None:
         raise api_error("not_found", f"Không tìm thấy extraction {extraction_id}")
-    if row.status != STATUS_SUCCEEDED or row.superseded_by is not None:
+    if row.status != STATUS_SUCCEEDED or row.superseded_by is not None or row.result is None:
         raise api_error("invalid_state", "Chỉ đánh giá được extraction đã thành công và chưa bị thay thế")
     final = {k: body.final_fields.get(k, "") for k in FIELD_KEYS}
     fields = row.result["fields"]

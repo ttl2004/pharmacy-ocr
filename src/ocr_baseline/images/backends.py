@@ -17,7 +17,7 @@ _MISSING_CODES = ("NoSuchKey", "404", "NotFound")
 
 
 class ImageStore(Protocol):
-    def put(self, key: str, data: bytes) -> None: ...
+    def put(self, key: str, data: bytes, content_type: str = IMAGE_CONTENT_TYPE) -> None: ...
 
     def get(self, key: str) -> bytes | None:
         """None khi không có ảnh."""
@@ -36,7 +36,7 @@ class DiskImageStore:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
 
-    def put(self, key: str, data: bytes) -> None:
+    def put(self, key: str, data: bytes, content_type: str = IMAGE_CONTENT_TYPE) -> None:
         path = self.root / key
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -85,8 +85,8 @@ class S3ImageStore:
             ),
         )
 
-    def put(self, key: str, data: bytes) -> None:
-        self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=IMAGE_CONTENT_TYPE)
+    def put(self, key: str, data: bytes, content_type: str = IMAGE_CONTENT_TYPE) -> None:
+        self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
 
     def get(self, key: str) -> bytes | None:
         from botocore.exceptions import ClientError

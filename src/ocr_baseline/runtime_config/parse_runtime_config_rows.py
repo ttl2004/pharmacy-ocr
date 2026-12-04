@@ -33,7 +33,12 @@ _KEY_SPECS: dict[str, tuple[str, str, bool, Callable[[Any], bool] | None, str]] 
     "ocr.image.quality": ("image_quality", _INTEGER, False, lambda v: 1 <= v <= 100, "trong 1..100"),
     "ocr.feedback.minor_edit_threshold": ("minor_edit_threshold", _NUMBER, False, lambda v: 0 <= v <= 1,
                                           "trong 0..1"),
+    "ocr.upload.max_document_mb": ("max_document_mb", _INTEGER, False, lambda v: 1 <= v <= 100, "trong 1..100"),
+    "ocr.upload.max_pdf_pages": ("max_pdf_pages", _INTEGER, False, lambda v: 1 <= v <= 500, "trong 1..500"),
 }
+
+# Key được phép chưa có trong DB (RuntimeConfig có mặc định): không phụ thuộc thứ tự deploy với backend
+_OPTIONAL_KEYS = frozenset({"ocr.upload.max_document_mb", "ocr.upload.max_pdf_pages"})
 
 
 def _coerce(key: str, kind: str, nullable: bool, raw: Any) -> Any:
@@ -68,6 +73,8 @@ def parse_runtime_config_rows(rows: dict[str, Any]) -> RuntimeConfig:
     values: dict[str, Any] = {}
     for key, (name, kind, nullable, check, check_text) in _KEY_SPECS.items():
         if key not in rows:
+            if key in _OPTIONAL_KEYS:
+                continue
             raise RuntimeConfigInvalidError(f"Thiếu key {key}")
         raw = rows[key]
         if raw is None:
