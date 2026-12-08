@@ -26,6 +26,13 @@ def extraction_to_json(row: ExtractionRow, images: list[ImageRecord], prompt: Pr
         "superseded_by": row.superseded_by,
         "engine": row.engine,
         "llm_model": row.llm_model,
+        # Số liệu lần gọi LLM để backend ghi chi phí; `cost_usd` null khi provider không trả giá.
+        "llm_usage": {
+            "model": row.llm_model,
+            "prompt_tokens": row.llm_prompt_tokens,
+            "completion_tokens": row.llm_completion_tokens,
+            "cost_usd": row.llm_cost_usd,
+        } if row.llm_model else None,
         "prompt_version": prompt.version if prompt is not None else None,
         "images": [
             {"index": im.index, "content_type": IMAGE_CONTENT_TYPE, "width": im.width,

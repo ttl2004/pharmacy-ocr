@@ -75,9 +75,10 @@ def make_handler(settings: Settings, extractions: ExtractionRepository, prompts:
             if row.text_only:
                 extractions.mark_text_succeeded(id)
                 return
-            result, llm_model = build_result(ocr_clean, prompt, config)
-            extractions.mark_succeeded(id, llm_model, result)
+            result, llm_info = build_result(ocr_clean, prompt, config)
+            extractions.mark_succeeded(id, llm_info.get("model") or config.extraction_model, result, llm_info)
         except (OcrError, LlmError, UploadRejected, MissingSourceFile) as e:
-            extractions.mark_failed(id, str(e))
+            # Lỗi sau khi LLM đã trả usage (JSON hỏng, output bị cắt) vẫn phải ghi chi phí.
+            extractions.mark_failed(id, str(e), getattr(e, "usage", None))
 
     return handle

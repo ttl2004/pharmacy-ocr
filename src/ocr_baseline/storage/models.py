@@ -34,6 +34,10 @@ class ExtractionRow:
     document_path: str | None = None
     extraction_method: str | None = None
     pages: list | None = None
+    # Số liệu lần gọi LLM (OpenRouter trả thêm cost); None với job chỉ trích text hoặc bản cũ.
+    llm_prompt_tokens: int | None = None
+    llm_completion_tokens: int | None = None
+    llm_cost_usd: float | None = None
 
 
 @dataclass(frozen=True)

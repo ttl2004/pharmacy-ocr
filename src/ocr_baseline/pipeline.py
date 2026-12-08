@@ -56,8 +56,8 @@ def assemble_fields(llm_fields: dict[str, str], sections: dict[str, str], ocr_cl
     return result
 
 
-def build_result(ocr_clean: str, prompt: Prompt, config: RuntimeConfig) -> tuple[dict, str]:
-    """Gọi LLM, tách mục (nếu bật), dựng result. Trả về (result, tên model LLM)."""
+def build_result(ocr_clean: str, prompt: Prompt, config: RuntimeConfig) -> tuple[dict, dict]:
+    """Gọi LLM, tách mục (nếu bật), dựng result. Trả về (result, thông tin lần gọi)."""
     llm_fields, info = extract_fields(ocr_clean, DRUG_PROFILE, prompt.content, config)
     sections = None
     if config.section_split_enabled:
@@ -68,4 +68,4 @@ def build_result(ocr_clean: str, prompt: Prompt, config: RuntimeConfig) -> tuple
         "fields": fields,
         "structured": parse_structured({k: fields[k]["value"] for k in STRUCTURED_FIELDS}),
     }
-    return result, info["model"]
+    return result, info

@@ -92,6 +92,9 @@ _ADDED_EXTRACTION_COLUMNS = (
     ("document_path", "TEXT"),                    # key của tài liệu trong kho
     ("extraction_method", "TEXT"),
     ("pages_json", "TEXT"),
+    ("llm_prompt_tokens", "INTEGER"),
+    ("llm_completion_tokens", "INTEGER"),
+    ("llm_cost_usd", "REAL"),
 )
 
 
