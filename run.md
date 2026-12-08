@@ -48,7 +48,7 @@ Sao chép `.env.example` thành `.env`, rồi điền tối thiểu 2 biến:
 | `OCR_SERVICE_API_KEY` | Khoá tự đặt, chuỗi bất kỳ. Thiếu thì service không khởi động. Streamlit dùng chung khoá này. |
 | `OCR_CONFIG_DATABASE_URL` | DSN tài khoản chỉ đọc PostgreSQL của backend. Thiếu thì service không khởi động. |
 
-Khóa Google Vision, DeepSeek và các tùy chọn đổi được khi đang chạy nằm trong bảng `system_settings` (nhóm `ocr`) của backend, xem `projects/docker/README.md`. Các biến khác xem bảng trong `README.md`.
+Khóa Google Vision, OpenRouter và các tùy chọn đổi được khi đang chạy nằm trong bảng `system_settings` (nhóm `ocr`) của backend, xem `projects/docker/README.md`. Các biến khác xem bảng trong `README.md`.
 
 ## Chạy tay (không dùng `run.bat`)
 

@@ -17,7 +17,7 @@ Repo gồm hai phần:
 | OCR cục bộ: phát hiện vùng chữ | **PaddleOCR** `PP-OCRv5_server_det` | Chạy trên CPU, không cần GPU |
 | OCR cục bộ: nhận dạng chữ | **VietOCR** `vgg_transformer` | Hỗ trợ đầy đủ tiếng Việt có dấu |
 | OCR cục bộ: tự xoay ảnh | PaddleOCR `PP-LCNet_x1_0_doc_ori` | Nhận biết ảnh xoay 0/90/180/270° |
-| Tách thông tin | **DeepSeek** (`deepseek-chat`, API tương thích OpenAI) | Chế độ JSON, temperature 0 |
+| Tách thông tin | **OpenRouter** (model `deepseek/deepseek-v4-flash`, API tương thích OpenAI) | Chế độ JSON, temperature 0; cost lấy từ `usage.cost` |
 | Công cụ nội bộ | Streamlit + requests | Chỉ là client HTTP |
 | Lưu trữ | SQLite + file ảnh WebP | |
 
@@ -34,7 +34,7 @@ Repo gồm hai phần:
                           │
                           ▼
       ┌─────────────────────────────────────────────┐
-      │ LLM (DeepSeek) + prompt có phiên bản        │──► 16 trường (JSON)
+      │ LLM (OpenRouter) + prompt có phiên bản      │──► 16 trường (JSON)
       │ + kiểm tra con số không có trong văn bản OCR│
       └─────────────────────────────────────────────┘
                           │
@@ -151,7 +151,7 @@ python3 -m venv .venv
 .venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install --no-deps vietocr==0.3.13
 .venv/bin/pip install -e ".[dev]"
-cp .env.example .env          # điền OCR_SERVICE_API_KEY, OCR_CONFIG_DATABASE_URL (khóa Vision/DeepSeek nằm trong DB)
+cp .env.example .env          # điền OCR_SERVICE_API_KEY, OCR_CONFIG_DATABASE_URL (khóa Vision/OpenRouter nằm trong DB)
 
 # Service (không có biến module `app`, phải dùng --factory)
 .venv/bin/uvicorn ocr_baseline.api.app:create_app --factory --port 8000

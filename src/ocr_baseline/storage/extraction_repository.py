@@ -18,7 +18,9 @@ def _row_to_extraction(row) -> ExtractionRow:
         started_at=row["started_at"], finished_at=row["finished_at"],
         text_only=bool(row["text_only"]), document_kind=row["document_kind"],
         document_path=row["document_path"], extraction_method=row["extraction_method"],
-        pages=json.loads(row["pages_json"]) if row["pages_json"] else None)
+        pages=json.loads(row["pages_json"]) if row["pages_json"] else None,
+        llm_prompt_tokens=row["llm_prompt_tokens"], llm_completion_tokens=row["llm_completion_tokens"],
+        llm_cost_usd=row["llm_cost_usd"])
 
 
 class ExtractionRepository:
@@ -95,18 +97,26 @@ class ExtractionRepository:
             conn.execute("UPDATE extractions SET status = ?, error = NULL, finished_at = ?, updated_at = ? "
                          "WHERE id = ?", (STATUS_SUCCEEDED, now, now, id))
 
-    def mark_succeeded(self, id: str, llm_model: str, result: dict) -> None:
+    def mark_succeeded(self, id: str, llm_model: str, result: dict, usage: dict | None = None) -> None:
+        usage = usage or {}
         now = now_iso()
         with connect(self.db_path) as conn:
             conn.execute("UPDATE extractions SET status = ?, error = NULL, llm_model = ?, result_json = ?, "
+                         "llm_prompt_tokens = ?, llm_completion_tokens = ?, llm_cost_usd = ?, "
                          "finished_at = ?, updated_at = ? WHERE id = ?",
-                         (STATUS_SUCCEEDED, llm_model, json.dumps(result, ensure_ascii=False), now, now, id))
+                         (STATUS_SUCCEEDED, llm_model, json.dumps(result, ensure_ascii=False),
+                          usage.get("prompt_tokens"), usage.get("completion_tokens"), usage.get("cost_usd"),
+                          now, now, id))
 
-    def mark_failed(self, id: str, error: str) -> None:
+    def mark_failed(self, id: str, error: str, usage: dict | None = None) -> None:
+        usage = usage or {}
         now = now_iso()
         with connect(self.db_path) as conn:
-            conn.execute("UPDATE extractions SET status = ?, error = ?, finished_at = ?, updated_at = ? "
-                         "WHERE id = ?", (STATUS_FAILED, error, now, now, id))
+            conn.execute("UPDATE extractions SET status = ?, error = ?, llm_model = ?, "
+                         "llm_prompt_tokens = ?, llm_completion_tokens = ?, llm_cost_usd = ?, "
+                         "finished_at = ?, updated_at = ? WHERE id = ?",
+                         (STATUS_FAILED, error, usage.get("model"), usage.get("prompt_tokens"),
+                          usage.get("completion_tokens"), usage.get("cost_usd"), now, now, id))
 
     def delete(self, id: str) -> None:
         """Xoá extraction; ảnh và feedback tự xoá theo ON DELETE CASCADE.
