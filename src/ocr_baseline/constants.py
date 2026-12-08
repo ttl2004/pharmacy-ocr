@@ -4,8 +4,9 @@
 ENGINE_VISION = "vision"   # Google Cloud Vision + LLM
 ENGINE_LOCAL = "local"     # OCR local (PaddleOCR + VietOCR, CPU) + LLM
 
-# Provider trích xuất đã có code tích hợp; provider mới cần code + triển khai trước khi chọn trong cấu hình
-IMPLEMENTED_EXTRACTION_PROVIDERS = frozenset({"deepseek"})
+# Provider trích xuất đã có code tích hợp; provider mới cần code + triển khai trước khi chọn trong cấu hình.
+# OpenRouter dùng chung giao diện OpenAI và trả thêm `usage.cost` để backend tính chi phí thật.
+IMPLEMENTED_EXTRACTION_PROVIDERS = frozenset({"openrouter", "deepseek"})
 
 # Trạng thái extraction
 STATUS_QUEUED = "queued"
