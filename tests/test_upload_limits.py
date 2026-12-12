@@ -49,6 +49,23 @@ def test_invalid_upload_limits(rows, key, invalid):
         parse_runtime_config_rows(rows)
 
 
+def test_max_tokens_is_optional_with_default(rows):
+    assert parse_runtime_config_rows(rows).extraction_max_tokens == 16000
+
+
+@pytest.mark.parametrize("value", [4000, 32000, 64000])
+def test_max_tokens_is_read_from_rows(rows, value):
+    rows["ocr.extraction.max_tokens"] = value
+    assert parse_runtime_config_rows(rows).extraction_max_tokens == value
+
+
+@pytest.mark.parametrize("invalid", [3999, 64001, 16000.5, "16000", True, None])
+def test_invalid_max_tokens(rows, invalid):
+    rows["ocr.extraction.max_tokens"] = invalid
+    with pytest.raises(RuntimeConfigInvalidError, match="ocr.extraction.max_tokens"):
+        parse_runtime_config_rows(rows)
+
+
 @pytest.fixture
 def client(rows, tmp_path):
     app = FastAPI()
