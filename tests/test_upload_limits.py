@@ -9,6 +9,7 @@ from PIL import Image
 
 from ocr_baseline.api.errors import install_error_handlers
 from ocr_baseline.api.request_guard import install_request_guard
+from ocr_baseline.api.routes_create_extraction import router as create_router
 from ocr_baseline.api.routes_extractions import router
 from ocr_baseline.images import DiskImageStore
 from ocr_baseline.runtime_config import RuntimeConfigInvalidError, parse_runtime_config_rows
@@ -32,6 +33,8 @@ def rows():
         "ocr.feedback.minor_edit_threshold": 0.1,
         "ocr.upload.max_images": 1,
         "ocr.upload.max_image_mb": 1,
+        # Mặc định 20 MB sẽ nâng giới hạn body của bộ chặn request lên trên cỡ request thử.
+        "ocr.upload.max_document_mb": 1,
     }
 
 
@@ -51,6 +54,7 @@ def client(rows, tmp_path):
     app = FastAPI()
     install_error_handlers(app)
     install_request_guard(app, SimpleNamespace(api_key="test-key"))
+    app.include_router(create_router, prefix="/api/v1")
     app.include_router(router, prefix="/api/v1")
     app.state.runtime_config = Mock()
     app.state.runtime_config.load.side_effect = lambda: parse_runtime_config_rows(rows)
