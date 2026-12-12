@@ -41,6 +41,8 @@ class RuntimeConfig:
     # Giới hạn tài liệu HDSD (PDF/DOCX); key tuỳ chọn trong DB, thiếu thì dùng mặc định
     max_document_mb: int = 20
     max_pdf_pages: int = 30
+    # Trần token câu trả lời khi trích trường; mặc định đủ cho đầu ra dài nhất đã đo (~6.200 token) kèm dự phòng.
+    extraction_max_tokens: int = 16000
 
     @property
     def max_image_bytes(self) -> int:
