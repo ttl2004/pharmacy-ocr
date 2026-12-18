@@ -17,7 +17,7 @@ Repo gồm hai phần:
 | OCR cục bộ: phát hiện vùng chữ | **PaddleOCR** `PP-OCRv5_server_det` | Chạy trên CPU, không cần GPU |
 | OCR cục bộ: nhận dạng chữ | **VietOCR** `vgg_transformer` | Hỗ trợ đầy đủ tiếng Việt có dấu |
 | OCR cục bộ: tự xoay ảnh | PaddleOCR `PP-LCNet_x1_0_doc_ori` | Nhận biết ảnh xoay 0/90/180/270° |
-| Tách thông tin | **OpenRouter** (model `deepseek/deepseek-v4-flash`, API tương thích OpenAI) | Chế độ JSON, temperature 0; cost lấy từ `usage.cost` |
+| Tách thông tin | **OpenRouter** hoặc **DeepSeek API** (API tương thích OpenAI), chọn bằng khoá `ocr.extraction.provider`; địa chỉ và model đặt bằng `ocr.extraction.base_url`, `ocr.extraction.model` | Chế độ JSON, temperature 0; chi phí lấy từ `usage.cost` chỉ khi dùng OpenRouter |
 | Công cụ nội bộ | Streamlit + requests | Chỉ là client HTTP |
 | Lưu trữ | SQLite + file ảnh WebP | |
 
@@ -34,7 +34,7 @@ Repo gồm hai phần:
                           │
                           ▼
       ┌─────────────────────────────────────────────┐
-      │ LLM (OpenRouter) + prompt có phiên bản      │──► 16 trường (JSON)
+      │ LLM (API) + prompt có phiên bản             │──► 16 trường (JSON)
       │ + kiểm tra con số không có trong văn bản OCR│
       └─────────────────────────────────────────────┘
                           │
@@ -130,7 +130,8 @@ src/ocr_baseline/            Service
   pipeline.py                Các bước dùng chung: OCR ảnh (Vision, dự phòng local), ghép văn bản, trích xuất
   prompts.py                 Prompt có phiên bản
   stats.py                   Thống kê
-  api/                       FastAPI: app, xác thực, lỗi, các route, schema
+  api/                       FastAPI: app, xác thực, lỗi, các route, schema, request_guard (kiểm tra yêu cầu tải lên)
+  documents/                 Đọc tài liệu HDSD dạng PDF/DOCX (nhận dạng loại, lấy văn bản)
   jobs/                      Hàng đợi và worker xử lý extraction
   images/                    Kiểm tra, tối ưu WebP, lưu ảnh
   ocr/
