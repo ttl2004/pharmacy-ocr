@@ -83,7 +83,7 @@ Lỗi luôn có dạng `{"error": {"code": "...", "message": "..."}}`. Các mã 
 | `internal_error` | 500 |
 | `config_unavailable` | 503 (tạo extraction, gửi feedback khi không đọc được cấu hình) |
 
-Hợp đồng JSON đầy đủ (request, response từng endpoint) nằm trong Linear issue **PHA-8**.
+
 
 ## Quyết định cần biết khi vận hành
 
